@@ -33,7 +33,7 @@ const optionalNumber = z.preprocess(
 );
 
 const billingRowSchema = z.object({
-  date: z.coerce.date(),
+  date: z.coerce.date({ error: 'Invalid date (expected YYYY-MM-DD)' }),
   service: z.string().trim().nonempty(),
   usageType: z.preprocess(
     emptyToUndefined,

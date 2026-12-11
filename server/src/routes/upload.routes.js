@@ -7,6 +7,7 @@ const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 const CSV_MIME_TYPES = new Set([
   'text/csv',
   'application/csv',
+  'application/octet-stream',
   'text/plain',
   'application/vnd.ms-excel',
 ]);
