@@ -1,0 +1,5 @@
+date,service,usage_type,cost,usage_quantity,team,environment
+2026-11-01,EC2,BoxUsage,-5,24,backend,prod
+2026-11-02,,TimedStorage,3.10,500,data,prod
+not-a-date,S3,TimedStorage,3.10,500,data,prod
+2026-11-03,S3,TimedStorage,4.20,500,data,prod
