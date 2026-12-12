@@ -39,3 +39,25 @@
 **What I changed or rejected:** Rewrote the detector to use only the previous days as the baseline, added the std floor (flat histories no longer divide by zero or hide spikes), `minHistory`, `minAbsIncrease`, severity levels, and `cost` as the field name with date-string support. Replaced the tests with 25 cases covering flat series, flat-then-jump, severity, small jumps, short history, drops, the baseline excluding the current day, unsorted input, option overrides and input validation. Mutation check: putting the current day back into its baseline makes [N] tests fail, as intended. Waste rules kept from Code0's version for now.
 
 **Outcome:** 25 of 25 tests pass. [Merged via PR.]
+
+## Entry 4: Analytics API endpoints
+
+**Phase:** 5, analytics API (branch `feat/analytics-api`)
+**Tool setup:** Code0 in VS Code, provider: [Copilot / OpenRouter, as selected]
+
+**Task:** Authenticated endpoints that turn stored billing records into insights: `GET /api/analytics/summary`, `/anomalies` and `/waste`, plus a pure daily-series helper that fills missing days with zero.
+
+**Prompt (short version):** Specified the three endpoints and their response shapes, per-user scoping with an explicit `ObjectId` cast (aggregate pipelines don't cast ids), query validation with zod, the 20% untagged and $5 zero-usage thresholds, and a unit-tested `buildDailySeries` helper that reuses the existing detector and waste modules.
+
+**What Code0 produced:** `services/series.js` with 13 tests, the analytics controller and routes, and the route mount. A second small task added `byDay`/`byTeam` to the summary and reshaped the waste findings.
+
+**What I verified (against seeded data, 60 days x 7 services, 420 records):**
+- Anomalies: exactly the two planted spikes (EC2 and Lambda), both `high`, and no false positives.
+- Waste: untagged spend 24.0% ($480.23) and ElasticIP with zero usage ($30.07), with readable messages.
+- User isolation: a second user sees only their own 11 records and $93.60, not the demo user's 420.
+- No token gives 401, a malformed date gives 400.
+- Full test suite: 38 tests passed before the follow-up change. [update after the final run]
+
+**What I changed or rejected:** The first version returned `/summary` without `byDay`/`byTeam` and waste findings with `type` instead of `rule`, no severity and bare messages; fixed with a follow-up prompt. [Add anything else you caught.]
+
+**Outcome:** All three endpoints work end to end and were merged via pull request.
