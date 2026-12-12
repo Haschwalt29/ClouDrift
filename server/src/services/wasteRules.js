@@ -1,4 +1,4 @@
-// Pure untagged-spend and zero-usage rule evaluation.
+// Pure untagged-spend and grouped zero-usage rule evaluation.
 // No database, Express, or external dependencies.
 
 // Missing usageQuantity counts as zero usage, never as positive usage.
@@ -48,9 +48,10 @@ function evaluateWasteRecord(record) {
   return { recordId, issues };
 }
 
-// Aggregates per-record evaluations into rounded spend report totals.
+// Evaluates every record and aggregates untagged spend and grouped zero-usage spend.
 function evaluateWasteRecords(records) {
   let untaggedSpend = 0;
+  const zeroUsageByService = {};
   let zeroUsageSpend = 0;
 
   for (const record of records) {
@@ -61,8 +62,11 @@ function evaluateWasteRecords(records) {
       untaggedSpend += cost;
     }
 
-    // Zero-usage spend: cost > 0 but usage quantity missing or 0 (not positive).
+    // Zero-usage spend: cost > 0 but usage quantity missing or 0 (not positive),
+    // grouped by service.
     if (cost > 0 && usageQuantityValue(record) === 0) {
+      const service = isBlank(record.service) ? 'unknown' : record.service;
+      zeroUsageByService[service] = (zeroUsageByService[service] || 0) + cost;
       zeroUsageSpend += cost;
     }
   }
@@ -70,6 +74,7 @@ function evaluateWasteRecords(records) {
   return {
     untaggedSpend: roundCents(untaggedSpend),
     zeroUsageSpend: roundCents(zeroUsageSpend),
+    zeroUsageByService,
     records: records.map(evaluateWasteRecord),
   };
 }

@@ -1,52 +1,71 @@
-// Rolling-window z-score anomaly detector for a single cost series.
-// Series points are { date, value }; results preserve date order ascending.
-function mean(values) {
-  if (values.length === 0) return 0;
-  let sum = 0;
-  for (const v of values) sum += v;
-  return sum / values.length;
+// Per-service cost anomaly detector.
+// A day is an anomaly if its cost is far above the average of the PREVIOUS days.
+
+const DEFAULTS = { window: 7, threshold: 3, minHistory: 5, minAbsIncrease: 1 };
+
+const round2 = (n) => Math.round(n * 100) / 100;
+const toTime = (d) => (d instanceof Date ? d.getTime() : Date.parse(d));
+
+function validateSeries(series) {
+  if (!Array.isArray(series)) throw new TypeError('series must be an array');
+  for (const p of series) {
+    if (typeof p !== 'object' || p === null) {
+      throw new TypeError('each point must be an object');
+    }
+    if (typeof p.date !== 'string' && !(p.date instanceof Date)) {
+      throw new TypeError('each point must have a valid date');
+    }
+    if (Number.isNaN(toTime(p.date))) {
+      throw new TypeError('each point must have a valid date');
+    }
+    if (typeof p.cost !== 'number' || !Number.isFinite(p.cost)) {
+      throw new TypeError('each point must have a finite numeric cost');
+    }
+  }
 }
 
-// Population standard deviation; returns 0 when every value is identical.
+function mean(values) {
+  return values.reduce((sum, v) => sum + v, 0) / values.length;
+}
+
+// Population standard deviation
 function stdDev(values, avg) {
-  if (values.length <= 1) return 0;
-  let sq = 0;
-  for (const v of values) {
-    const d = v - avg;
-    sq += d * d;
-  }
-  return Math.sqrt(sq / values.length);
+  const variance = values.reduce((sum, v) => sum + (v - avg) ** 2, 0) / values.length;
+  return Math.sqrt(variance);
 }
 
 function detectAnomalies(series, options = {}) {
-  const windowSize = Math.max(1, options.windowSize || 5);
-  const threshold = options.threshold || 2;
+  validateSeries(series);
+  const { window, threshold, minHistory, minAbsIncrease } = { ...DEFAULTS, ...options };
 
-  if (!Array.isArray(series)) {
-    throw new TypeError('series must be an array');
-  }
+  const sorted = [...series].sort((a, b) => toTime(a.date) - toTime(b.date));
+  const anomalies = [];
 
-  // Clone and sort by date ascending so results preserve one-series date order.
-  const sorted = series
-    .map((point) => ({ date: new Date(point.date), value: Number(point.value) }))
-    .sort((a, b) => a.date - b.date);
+  sorted.forEach((point, i) => {
+    // Baseline = up to `window` days BEFORE this day (never including it)
+    const history = sorted.slice(Math.max(0, i - window), i).map((p) => p.cost);
+    if (history.length < minHistory) return;
 
-  return sorted.map((point, index) => {
-    const start = Math.max(0, index - windowSize + 1);
-    const window = sorted.slice(start, index + 1).map((p) => p.value);
-    const avg = mean(window);
-    const deviation = stdDev(window, avg);
-    const zScore = deviation === 0 ? 0 : (point.value - avg) / deviation;
+    const avg = mean(history);
+    const sd = stdDev(history, avg);
 
-    return {
-      date: point.date,
-      value: point.value,
-      mean: avg,
-      stdDev: deviation,
-      zScore,
-      anomaly: Math.abs(zScore) > threshold,
-    };
+    // Floor on the divisor: a perfectly flat history (sd = 0) would otherwise
+    // divide by zero, or hide a spike by forcing z to 0.
+    const z = (point.cost - avg) / Math.max(sd, 0.1 * avg, 0.01);
+
+    // Upward spikes only, and ignore tiny absolute changes
+    if (z >= threshold && point.cost - avg >= minAbsIncrease) {
+      anomalies.push({
+        date: point.date,
+        cost: point.cost,
+        expected: round2(avg),
+        zScore: round2(z),
+        severity: z >= 5 ? 'high' : 'medium',
+      });
+    }
   });
+
+  return anomalies;
 }
 
 module.exports = { detectAnomalies };

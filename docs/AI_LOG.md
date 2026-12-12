@@ -22,3 +22,20 @@
 **What I changed or rejected:** [Write what you edited or fixed after reading the generated code, or "Nothing, the output matched the spec" if that's true.]
 
 **Outcome:** Auth works end to end against MongoDB Atlas and was merged to `main` via pull request.
+
+## Entry 3: Anomaly detection and waste rules (with correction)
+
+**Phase:** 4, analytics engine (branch `feat/analytics-engine`)
+**Tool setup:** Code0 in VS Code, provider: [Copilot / OpenRouter, whichever was selected]
+
+**Task:** Pure functions for per-service cost anomaly detection (rolling z-score) and waste rules (untagged spend, zero-usage spend), with Jest unit tests.
+
+**Prompt (short version):** Specified the algorithm: baseline of the previous 7 days excluding the current day, z-score threshold 3, `minHistory` 5, `minAbsIncrease` 1, a floor on the standard deviation for flat series, upward spikes only, severity levels, and a list of test cases.
+
+**What Code0 produced:** First pass: `anomaly.js`, `wasteRules.js` and 21 passing tests. It did not follow the spec (returned every point with a boolean flag, used a field called `value`, no `minHistory`, `minAbsIncrease` or std floor). A second pass added input validation but kept the other deviations.
+
+**What I verified:** The tests passed, so I tested the behavior directly. A series of ten days at $10 followed by a day at $80 was **not flagged**: `mean 24, stdDev 28, zScore 2, anomaly false`. The code scored each day against a window that included the day itself, which caps the possible z-score at sqrt(n-1) (2.0 for a window of 5). The detector also rejected `YYYY-MM-DD` date strings, which is what the database layer produces.
+
+**What I changed or rejected:** Rewrote the detector to use only the previous days as the baseline, added the std floor (flat histories no longer divide by zero or hide spikes), `minHistory`, `minAbsIncrease`, severity levels, and `cost` as the field name with date-string support. Replaced the tests with 25 cases covering flat series, flat-then-jump, severity, small jumps, short history, drops, the baseline excluding the current day, unsorted input, option overrides and input validation. Mutation check: putting the current day back into its baseline makes [N] tests fail, as intended. Waste rules kept from Code0's version for now.
+
+**Outcome:** 25 of 25 tests pass. [Merged via PR.]
