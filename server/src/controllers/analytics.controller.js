@@ -4,7 +4,7 @@ const { detectAnomalies } = require('../services/anomaly');
 const { evaluateWasteRecords } = require('../services/wasteRules');
 const { buildDailySeries } = require('../services/series');
 
-const round2 = (n) => Math.round(n * 100) / 100;
+const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 function isBlank(value) {
   return value === undefined || value === null || String(value).trim() === '';
@@ -64,7 +64,7 @@ async function getSummary(req, res, next) {
         $project: {
           _id: 0,
           service: '$_id',
-          totalCost: { $round: ['$totalCost', 2] },
+          totalCost: 1,
           recordCount: 1,
         },
       },
@@ -94,7 +94,7 @@ async function getSummary(req, res, next) {
         $project: {
           _id: 0,
           team: '$_id',
-          cost: { $round: ['$totalCost', 2] },
+          cost: '$totalCost',
         },
       },
     ]);
@@ -114,7 +114,7 @@ async function getSummary(req, res, next) {
         $project: {
           _id: 0,
           date: '$_id',
-          cost: { $round: ['$totalCost', 2] },
+          cost: '$totalCost',
         },
       },
     ]);
@@ -122,9 +122,18 @@ async function getSummary(req, res, next) {
     return res.json({
       totalCost: round2(totals?.totalCost || 0),
       recordCount: totals?.records || 0,
-      byService,
-      byTeam,
-      byDay,
+      byService: byService.map((row) => ({
+        ...row,
+        totalCost: round2(row.totalCost),
+      })),
+      byTeam: byTeam.map((row) => ({
+        ...row,
+        cost: round2(row.cost),
+      })),
+      byDay: byDay.map((row) => ({
+        ...row,
+        cost: round2(row.cost),
+      })),
     });
   } catch (err) {
     if (err.status && err.status < 500) {
