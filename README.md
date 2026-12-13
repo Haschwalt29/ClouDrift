@@ -4,8 +4,8 @@
 
 Small teams get a cloud bill at the end of the month and find out about a runaway service or an untagged resource only after the money is gone. ClouDrift lets you upload billing data (CSV), and it shows where the money goes, flags days when a service's cost spikes abnormally, and points out likely waste: spend with no owner tag, and spend on resources with zero usage.
 
-- Live app: [FRONTEND_URL]
-- API health check: [BACKEND_URL]/api/health
+- Live app: https://clou-drift.vercel.app
+- API health check: https://cloudrift-tfc3.onrender.com//api/health
 - Demo login: `demo@cloudrift.dev` / `demo12345` (pre-loaded with 60 days of sample data containing two planted cost spikes)
 - Note: the backend is on a free tier and may take about a minute to wake up on the first request.
 
