@@ -1,0 +1,4 @@
+date,service,cost,usage_quantity,team,environment
+2026-11-01,EC2,12.40,24,backend,prod
+2026-11-01,S3,3.10,500,data,prod
+2026-11-02,EC2,12.90,24,backend,prod
